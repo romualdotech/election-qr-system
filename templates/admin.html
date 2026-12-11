@@ -1,18 +1,493 @@
-{% extends "base_admin.html" %}{% block c %}
-<div class="d-flex flex-wrap justify-content-between align-items-end mb-2"><h5 class="mb-0">Dashboard</h5><div class="small text-muted">Active event: <b>{{ ev.name if ev else 'NONE - activate one under Events' }}</b></div></div>
-<div class="row g-2 mb-2">{% for l,v,ic in [('Registered voters',total,'people'),('Scanned',scanned,'check2-circle'),('Not yet scanned',total-scanned,'hourglass-split'),('Duplicate attempts',dups,'exclamation-triangle'),('Scanned %',pct,'percent')] %}
-<div class="col-6 col-md"><div class="card stat p-2 px-3"><div class="l"><i class="bi bi-{{ic}} me-1"></i>{{l}}</div><div class="v skel" data-k="{{l}}">{{v}}</div></div></div>{% endfor %}</div>
-<div class="row g-2 mb-2"><div class="col-md-4"><div class="card p-2"><div class="chart"><canvas id="ch1"></canvas></div></div></div><div class="col-md-4"><div class="card p-2"><div class="chart"><canvas id="ch2"></canvas></div></div></div><div class="col-md-4"><div class="card p-2"><div class="chart"><canvas id="ch3"></canvas></div></div></div></div>
-<div class="row g-2"><div class="col-lg-8"><div class="card p-2 px-3"><h6 class="mb-1">Recent scans</h6><div class="tbl-wrap" style="max-height:260px"><table class="table table-sm mb-0"><tr><th>Date</th><th>Time</th><th>Voter</th><th>Scanner</th><th>Station</th></tr>
-{% for s in recent %}{% set d=ph(s.scanned_at) %}<tr><td>{{d[0]}}</td><td>{{d[1]}}</td><td>{{s.voter.full_name}}</td><td>{{s.scanner.username}}</td><td>{{s.station.name if s.station else '-'}}</td></tr>{% else %}<tr><td colspan="5" class="text-muted text-center py-3">No scans yet.</td></tr>{% endfor %}</table></div></div></div>
-<div class="col-lg-4"><div class="card p-2 px-3 h-100"><h6>Import voters (.csv / .xlsx)</h6>
-<form method="post" action="{{ url_for('imp_preview') }}" enctype="multipart/form-data" onsubmit="busy()"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<input class="form-control mb-2" type="file" name="file" accept=".csv,.xlsx" required><button class="btn btn-primary btn-sm">Preview import</button> <a class="btn btn-link btn-sm" href="{{ url_for('template') }}">Template</a></form></div></div></div>
-{% endblock %}{% block scripts %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-<script>const C={};function draw(id,label,labels,data){if(C[id]){C[id].data.labels=labels;C[id].data.datasets[0].data=data;C[id].update();return}
- C[id]=new Chart(document.getElementById(id),{type:'bar',data:{labels,datasets:[{label,data,backgroundColor:'#047857',borderRadius:4}]},options:{maintainAspectRatio:false,plugins:{legend:{labels:{boxWidth:0}}}}})}
-async function tick(){try{const d=await (await fetch('/admin/stats.json')).json();
- document.querySelectorAll('[data-k]').forEach(e=>{const v=d.cards[e.dataset.k];if(v!==undefined)e.textContent=v;e.classList.remove('skel')});
- draw('ch1','Scans per hour (Asia/Manila)',[...Array(24).keys()].map(h=>h+':00'),d.hours);draw('ch2','Scanned by barangay',d.barangay.map(b=>b.n),d.barangay.map(b=>b.scanned));
- draw('ch3','Station performance',Object.keys(d.station),Object.values(d.station))}catch(e){}}
-tick();setInterval(tick,15000);</script>{% endblock %}
+
+{% extends "base_admin.html" %}
+
+{% block c %}
+
+<div class="dashboard-page">
+
+    <!-- DASHBOARD HEADER -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h4 class="mb-1 fw-bold">Dashboard</h4>
+            <div class="small text-muted">
+                Election QR System Overview
+            </div>
+        </div>
+
+        <div class="small text-muted">
+            Active event:
+            <b class="text-dark">
+                {{ ev.name if ev else 'NONE - activate one under Events' }}
+            </b>
+        </div>
+    </div>
+
+    <!-- STATISTICS CARDS -->
+    <div class="row g-3 mb-3">
+
+        {% for l,v,ic in [
+            ('Registered voters',total,'people'),
+            ('Scanned',scanned,'check2-circle'),
+            ('Not yet scanned',total-scanned,'hourglass-split'),
+            ('Duplicate attempts',dups,'exclamation-triangle'),
+            ('Scanned %',pct,'percent')
+        ] %}
+
+        <div class="col-6 col-xl">
+            <div class="card stat h-100 p-3">
+
+                <div class="d-flex align-items-center justify-content-between">
+                    <div class="l">
+                        <i class="bi bi-{{ic}} me-1"></i>
+                        {{l}}
+                    </div>
+                </div>
+
+                <div class="v skel mt-2" data-k="{{l}}">
+                    {{v}}
+                </div>
+
+            </div>
+        </div>
+
+        {% endfor %}
+
+    </div>
+
+    <!-- CHARTS -->
+    <div class="row g-3 mb-3">
+
+        <div class="col-12 col-lg-4">
+            <div class="card p-3 h-100">
+                <h6 class="fw-semibold mb-3">
+                    <i class="bi bi-clock-history me-1"></i>
+                    Scans per hour
+                </h6>
+                <div class="dashboard-chart">
+                    <canvas id="ch1"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-4">
+            <div class="card p-3 h-100">
+                <h6 class="fw-semibold mb-3">
+                    <i class="bi bi-geo-alt me-1"></i>
+                    Scanned by barangay
+                </h6>
+                <div class="dashboard-chart">
+                    <canvas id="ch2"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-4">
+            <div class="card p-3 h-100">
+                <h6 class="fw-semibold mb-3">
+                    <i class="bi bi-bar-chart-line me-1"></i>
+                    Station performance
+                </h6>
+                <div class="dashboard-chart">
+                    <canvas id="ch3"></canvas>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- RECENT SCANS AND IMPORT -->
+    <div class="row g-3">
+
+        <!-- RECENT SCANS -->
+        <div class="col-12 col-xl-8">
+
+            <div class="card p-3 h-100">
+
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="fw-bold mb-0">
+                        <i class="bi bi-list-check me-1"></i>
+                        Recent scans
+                    </h6>
+
+                    <span class="badge text-bg-success">
+                        Latest records
+                    </span>
+                </div>
+
+                <div class="tbl-wrap dashboard-table">
+
+                    <table class="table table-hover table-sm align-middle mb-0">
+
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Time</th>
+                                <th>Voter</th>
+                                <th>Scanner</th>
+                                <th>Station</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            {% for s in recent %}
+                            {% set d=ph(s.scanned_at) %}
+
+                            <tr>
+                                <td class="text-nowrap">{{d[0]}}</td>
+                                <td class="text-nowrap">{{d[1]}}</td>
+                                <td class="fw-semibold">{{s.voter.full_name}}</td>
+                                <td>{{s.scanner.username}}</td>
+                                <td>
+                                    {{s.station.name if s.station else '-'}}
+                                </td>
+                            </tr>
+
+                            {% else %}
+
+                            <tr>
+                                <td colspan="5" class="text-muted text-center py-4">
+                                    <i class="bi bi-inbox fs-3 d-block mb-2"></i>
+                                    No scans yet.
+                                </td>
+                            </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- IMPORT VOTERS -->
+        <div class="col-12 col-xl-4">
+
+            <div class="card p-3 h-100">
+
+                <h6 class="fw-bold mb-3">
+                    <i class="bi bi-file-earmark-spreadsheet me-1"></i>
+                    Import voters
+                </h6>
+
+                <div class="small text-muted mb-3">
+                    Upload your voter masterlist using CSV or Excel format.
+                </div>
+
+                <form method="post"
+                      action="{{ url_for('imp_preview') }}"
+                      enctype="multipart/form-data"
+                      onsubmit="busy()">
+
+                    <input type="hidden"
+                           name="csrf_token"
+                           value="{{ csrf_token() }}">
+
+                    <label class="form-label small fw-semibold">
+                        Select voter file
+                    </label>
+
+                    <input class="form-control mb-3"
+                           type="file"
+                           name="file"
+                           accept=".csv,.xlsx"
+                           required>
+
+                    <button class="btn btn-primary w-100 mb-2">
+                        <i class="bi bi-upload me-1"></i>
+                        Preview import
+                    </button>
+
+                    <a class="btn btn-outline-secondary w-100"
+                       href="{{ url_for('template') }}">
+                        <i class="bi bi-download me-1"></i>
+                        Download template
+                    </a>
+
+                </form>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}
+
+
+{% block scripts %}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+<style>
+
+/* DASHBOARD ONLY */
+
+.dashboard-page {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+}
+
+.dashboard-page .card {
+    min-width: 0;
+    border-radius: 13px;
+}
+
+.dashboard-page .stat {
+    min-height: 105px;
+}
+
+.dashboard-page .stat .v {
+    font-size: 1.65rem;
+    font-weight: 750;
+}
+
+.dashboard-chart {
+    width: 100%;
+    height: 245px;
+    position: relative;
+}
+
+.dashboard-table {
+    max-height: 340px;
+    min-height: 150px;
+    overflow: auto;
+}
+
+.dashboard-table table {
+    min-width: 600px;
+}
+
+.dashboard-page .table th {
+    font-size: .82rem;
+    font-weight: 650;
+}
+
+.dashboard-page .table td {
+    font-size: .85rem;
+}
+
+@media(max-width: 991.98px) {
+    .dashboard-chart {
+        height: 220px;
+    }
+}
+
+@media(max-width: 576px) {
+    .dashboard-page .stat {
+        min-height: 90px;
+    }
+
+    .dashboard-page .stat .v {
+        font-size: 1.35rem;
+    }
+
+    .dashboard-chart {
+        height: 200px;
+    }
+}
+
+</style>
+
+
+<script>
+
+const dashboardCharts = {};
+
+function draw(id, label, labels, data) {
+
+    const canvas = document.getElementById(id);
+
+    if (!canvas) return;
+
+    if (dashboardCharts[id]) {
+
+        dashboardCharts[id].data.labels = labels;
+
+        dashboardCharts[id].data.datasets[0].data = data;
+
+        dashboardCharts[id].update();
+
+        return;
+    }
+
+    dashboardCharts[id] = new Chart(canvas, {
+
+        type: 'bar',
+
+        data: {
+
+            labels: labels,
+
+            datasets: [{
+
+                label: label,
+
+                data: data,
+
+                backgroundColor: '#047857',
+
+                borderRadius: 5,
+
+                maxBarThickness: 35
+
+            }]
+
+        },
+
+        options: {
+
+            responsive: true,
+
+            maintainAspectRatio: false,
+
+            plugins: {
+
+                legend: {
+
+                    display: false
+
+                },
+
+                tooltip: {
+
+                    enabled: true
+
+                }
+
+            },
+
+            scales: {
+
+                y: {
+
+                    beginAtZero: true,
+
+                    ticks: {
+
+                        precision: 0
+
+                    },
+
+                    grid: {
+
+                        color: '#e9e7e1'
+
+                    }
+
+                },
+
+                x: {
+
+                    grid: {
+
+                        display: false
+
+                    }
+
+                }
+
+            }
+
+        }
+
+    });
+
+}
+
+
+async function tick() {
+
+    try {
+
+        const response = await fetch('/admin/stats.json', {
+            cache: 'no-store'
+        });
+
+        if (!response.ok) {
+            throw new Error('Dashboard stats request failed');
+        }
+
+        const d = await response.json();
+
+        // UPDATE STATISTICS
+
+        document.querySelectorAll('[data-k]').forEach(e => {
+
+            const key = e.dataset.k;
+
+            const v = d.cards?.[key];
+
+            if (v !== undefined) {
+                e.textContent = v;
+            }
+
+            e.classList.remove('skel');
+
+        });
+
+
+        // SCANS PER HOUR
+
+        draw(
+            'ch1',
+            'Scans per hour (Asia/Manila)',
+            [...Array(24).keys()].map(h =>
+                h + ':00'
+            ),
+            d.hours || []
+        );
+
+
+        // BARANGAY SCANS
+
+        const barangay = d.barangay || [];
+
+        draw(
+            'ch2',
+            'Scanned by barangay',
+            barangay.map(b => b.n),
+            barangay.map(b => b.scanned)
+        );
+
+
+        // STATION PERFORMANCE
+
+        const station = d.station || {};
+
+        draw(
+            'ch3',
+            'Station performance',
+            Object.keys(station),
+            Object.values(station)
+        );
+
+    } catch (error) {
+
+        console.error('Dashboard update error:', error);
+
+    }
+
+}
+
+
+// INITIAL LOAD
+
+tick();
+
+
+// AUTO UPDATE EVERY 15 SECONDS
+
+setInterval(tick, 15000);
+
+</script>
+
+{% endblock %}
