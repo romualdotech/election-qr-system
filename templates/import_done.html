@@ -1,0 +1,3 @@
+{% extends "base_admin.html" %}{% block c %}<h5>Import complete</h5>
+<ul><li>Added: <b>{{a}}</b></li><li>Updated: <b>{{u}}</b></li><li>Existing skipped: <b>{{s}}</b></li><li>Invalid rows: <b>{{inv}}</b></li><li>Duplicates inside the file: <b>{{dup}}</b></li></ul>
+{% if has_err %}<a href="{{ url_for('imp_errors',token=token) }}">Download error report</a><br>{% endif %}<a href="{{ url_for('admin') }}">Back to dashboard</a>{% endblock %}

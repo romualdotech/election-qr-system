@@ -1,0 +1,34 @@
+{% extends "base_admin.html" %}{% block c %}{% set T=csrf_token() %}
+<h5>Election Events <small class="text-muted">(only one can be active)</small></h5>
+<form method="post" action="{{ url_for('ev_save') }}" class="row g-1 mb-2"><input type="hidden" name="csrf_token" value="{{T}}">
+<div class="col-md-5"><input class="form-control" name="name" placeholder="New event name" required></div>
+<div class="col-md-3"><input class="form-control" type="date" name="event_date" required></div><div class="col"><button class="btn btn-primary">Add event</button></div></form>
+{% for e in events %}<form method="post" action="{{ url_for('ev_save') }}" class="row g-1 mb-1"><input type="hidden" name="csrf_token" value="{{T}}"><input type="hidden" name="id" value="{{e.id}}">
+<div class="col-md-5"><input class="form-control form-control-sm" name="name" value="{{e.name}}" required></div>
+<div class="col-md-3"><input class="form-control form-control-sm" type="date" name="event_date" value="{{e.event_date}}" required></div>
+<div class="col"><button class="btn btn-sm btn-outline-primary">Save</button>
+<button formaction="{{ url_for('ev_toggle',i=e.id) }}" class="btn btn-sm {{ 'btn-success' if e.active else 'btn-outline-secondary' }}">{{ 'ACTIVE - deactivate' if e.active else 'Activate' }}</button></div></form>{% endfor %}
+<hr><h5>Scanning Stations</h5>
+<form method="post" action="{{ url_for('st_save') }}" class="row g-1 mb-2"><input type="hidden" name="csrf_token" value="{{T}}">
+<div class="col-md-4"><input class="form-control" name="name" placeholder="Station name" required></div>
+<div class="col-md-4"><input class="form-control" name="barangay" placeholder="Assigned barangay"></div><div class="col"><button class="btn btn-primary">Add station</button></div></form>
+{% for s in stations %}<form method="post" action="{{ url_for('st_save') }}" class="row g-1 mb-1"><input type="hidden" name="csrf_token" value="{{T}}"><input type="hidden" name="id" value="{{s.id}}">
+<div class="col-md-4"><input class="form-control form-control-sm" name="name" value="{{s.name}}" required></div>
+<div class="col-md-4"><input class="form-control form-control-sm" name="barangay" value="{{s.barangay or ''}}"></div>
+<div class="col"><button class="btn btn-sm btn-outline-primary">Save</button>
+<button formaction="{{ url_for('st_toggle',i=s.id) }}" class="btn btn-sm {{ 'btn-outline-secondary' if s.active else 'btn-danger' }}">{{ 'Deactivate' if s.active else 'Inactive - activate' }}</button></div></form>{% endfor %}
+<hr><h5>Scanner Accounts</h5>
+<form method="post" action="{{ url_for('us_save') }}" class="row g-1 mb-2"><input type="hidden" name="csrf_token" value="{{T}}">
+<div class="col-md-3"><input class="form-control" name="full_name" placeholder="Full name" required></div>
+<div class="col-md-2"><input class="form-control" name="username" placeholder="Username" required></div>
+<div class="col-md-2"><input class="form-control" type="password" name="password" placeholder="Password (8+)" required minlength="8"></div>
+<div class="col-md-3"><select class="form-select" name="station_id" required><option value="">Station...</option>{% for s in stations %}<option value="{{s.id}}">{{s.name}}</option>{% endfor %}</select></div>
+<div class="col"><button class="btn btn-primary">Create</button></div></form>
+{% for u in users %}<form method="post" action="{{ url_for('us_save') }}" class="row g-1 mb-1"><input type="hidden" name="csrf_token" value="{{T}}"><input type="hidden" name="id" value="{{u.id}}">
+<div class="col-md-3"><input class="form-control form-control-sm" name="full_name" value="{{u.full_name}}" required></div>
+<div class="col-md-2"><input class="form-control form-control-sm" value="{{u.username}}" disabled></div>
+<div class="col-md-2"><input class="form-control form-control-sm" type="password" name="password" placeholder="New password" minlength="8"></div>
+<div class="col-md-3"><select class="form-select form-select-sm" name="station_id">{% for s in stations %}<option value="{{s.id}}" {{ 'selected' if s.id==u.station_id }}>{{s.name}}</option>{% endfor %}</select></div>
+<div class="col"><button class="btn btn-sm btn-outline-primary">Save</button>
+<button formaction="{{ url_for('us_toggle',i=u.id) }}" class="btn btn-sm {{ 'btn-outline-secondary' if u.active else 'btn-danger' }}">{{ 'Deactivate' if u.active else 'Inactive - activate' }}</button></div></form>{% endfor %}
+{% endblock %}

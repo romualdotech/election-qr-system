@@ -1,0 +1,16 @@
+<div class="modal fade" id="jobModal" data-bs-backdrop="static"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h6 class="modal-title" id="jt">Generating QR cards</h6></div>
+<div class="modal-body"><div class="progress mb-2" style="height:22px"><div id="jbar" class="progress-bar progress-bar-striped progress-bar-animated" style="width:0%">0%</div></div>
+<div class="small text-muted" id="jstat">Starting...</div><div class="text-danger small d-none" id="jerr"></div></div>
+<div class="modal-footer"><a id="jdl" class="btn btn-success d-none"><i class="bi bi-download"></i> Download ZIP</a><button class="btn btn-light" id="jclose" data-bs-dismiss="modal">Close</button></div></div></div></div>
+<script>
+async function runJob(fd){const M=bootstrap.Modal.getOrCreateInstance(document.getElementById('jobModal')),$=i=>document.getElementById(i);
+ $('jdl').classList.add('d-none');$('jerr').classList.add('d-none');$('jbar').style.width='0%';$('jbar').textContent='0%';$('jbar').className='progress-bar progress-bar-striped progress-bar-animated';$('jstat').textContent='Starting...';M.show();
+ let d;try{const r=await fetch('/admin/jobs',{method:'POST',headers:{'X-CSRFToken':CSRF},body:fd});d=await r.json()}catch(e){d={error:'Network error.'}}
+ if(d.error){$('jerr').textContent=d.error;$('jerr').classList.remove('d-none');$('jstat').textContent='';return}
+ const t=setInterval(async()=>{let s;try{s=await (await fetch('/admin/jobs/'+d.id)).json()}catch(e){return}
+  if(s.error&&!s.status){clearInterval(t);$('jerr').textContent=s.error;$('jerr').classList.remove('d-none');return}
+  $('jbar').style.width=s.percent+'%';$('jbar').textContent=s.percent+'%';
+  $('jstat').textContent='Processed '+s.done.toLocaleString()+' of '+s.total.toLocaleString()+' records - batch '+s.batch+' of '+s.batches;
+  if(s.status==='done'){clearInterval(t);$('jbar').className='progress-bar bg-success';$('jdl').href='/admin/jobs/'+d.id+'/download';$('jdl').classList.remove('d-none');toast('ZIP is ready to download.','success')}
+  else if(s.status==='error'){clearInterval(t);$('jerr').textContent=s.error||'Failed.';$('jerr').classList.remove('d-none');$('jbar').className='progress-bar bg-danger'}},1000)}
+</script>

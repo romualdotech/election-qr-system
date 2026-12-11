@@ -1,0 +1,18 @@
+{% extends "base_admin.html" %}{% block c %}
+<div class="d-flex flex-wrap justify-content-between align-items-end mb-2"><h5 class="mb-0">Dashboard</h5><div class="small text-muted">Active event: <b>{{ ev.name if ev else 'NONE - activate one under Events' }}</b></div></div>
+<div class="row g-2 mb-2">{% for l,v,ic in [('Registered voters',total,'people'),('Scanned',scanned,'check2-circle'),('Not yet scanned',total-scanned,'hourglass-split'),('Duplicate attempts',dups,'exclamation-triangle'),('Scanned %',pct,'percent')] %}
+<div class="col-6 col-md"><div class="card stat p-2 px-3"><div class="l"><i class="bi bi-{{ic}} me-1"></i>{{l}}</div><div class="v skel" data-k="{{l}}">{{v}}</div></div></div>{% endfor %}</div>
+<div class="row g-2 mb-2"><div class="col-md-4"><div class="card p-2"><div class="chart"><canvas id="ch1"></canvas></div></div></div><div class="col-md-4"><div class="card p-2"><div class="chart"><canvas id="ch2"></canvas></div></div></div><div class="col-md-4"><div class="card p-2"><div class="chart"><canvas id="ch3"></canvas></div></div></div></div>
+<div class="row g-2"><div class="col-lg-8"><div class="card p-2 px-3"><h6 class="mb-1">Recent scans</h6><div class="tbl-wrap" style="max-height:260px"><table class="table table-sm mb-0"><tr><th>Date</th><th>Time</th><th>Voter</th><th>Scanner</th><th>Station</th></tr>
+{% for s in recent %}{% set d=ph(s.scanned_at) %}<tr><td>{{d[0]}}</td><td>{{d[1]}}</td><td>{{s.voter.full_name}}</td><td>{{s.scanner.username}}</td><td>{{s.station.name if s.station else '-'}}</td></tr>{% else %}<tr><td colspan="5" class="text-muted text-center py-3">No scans yet.</td></tr>{% endfor %}</table></div></div></div>
+<div class="col-lg-4"><div class="card p-2 px-3 h-100"><h6>Import voters (.csv / .xlsx)</h6>
+<form method="post" action="{{ url_for('imp_preview') }}" enctype="multipart/form-data" onsubmit="busy()"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input class="form-control mb-2" type="file" name="file" accept=".csv,.xlsx" required><button class="btn btn-primary btn-sm">Preview import</button> <a class="btn btn-link btn-sm" href="{{ url_for('template') }}">Template</a></form></div></div></div>
+{% endblock %}{% block scripts %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>const C={};function draw(id,label,labels,data){if(C[id]){C[id].data.labels=labels;C[id].data.datasets[0].data=data;C[id].update();return}
+ C[id]=new Chart(document.getElementById(id),{type:'bar',data:{labels,datasets:[{label,data,backgroundColor:'#047857',borderRadius:4}]},options:{maintainAspectRatio:false,plugins:{legend:{labels:{boxWidth:0}}}}})}
+async function tick(){try{const d=await (await fetch('/admin/stats.json')).json();
+ document.querySelectorAll('[data-k]').forEach(e=>{const v=d.cards[e.dataset.k];if(v!==undefined)e.textContent=v;e.classList.remove('skel')});
+ draw('ch1','Scans per hour (Asia/Manila)',[...Array(24).keys()].map(h=>h+':00'),d.hours);draw('ch2','Scanned by barangay',d.barangay.map(b=>b.n),d.barangay.map(b=>b.scanned));
+ draw('ch3','Station performance',Object.keys(d.station),Object.values(d.station))}catch(e){}}
+tick();setInterval(tick,15000);</script>{% endblock %}

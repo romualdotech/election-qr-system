@@ -1,0 +1,30 @@
+{% extends "base_admin.html" %}{% block c %}{% set T=csrf_token() %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3"><div><h4 class="mb-0">Masterlist</h4>
+<div class="text-muted small" data-matched="{{matched}}">{{ '{:,}'.format(matched) }} matching of {{ '{:,}'.format(total) }} voters in the database{% if capped %} - showing {{cap}} per page{% endif %}</div></div>
+<div class="d-flex gap-2"><a class="btn btn-outline-success btn-sm" href="{{ url_for('voters_csv') }}?{{qs}}"><i class="bi bi-filetype-csv"></i> Export filtered CSV</a>
+<button class="btn btn-primary btn-sm" onclick="zipSel()"><i class="bi bi-file-zip"></i> Download QR Cards (ZIP)</button></div></div>
+<form id="ff" class="card p-3 mb-3" onsubmit="busy()"><div class="row g-2">
+<div class="col-12 col-md-4"><input class="form-control" name="q" placeholder="Global search (ID, name, unique key, QR ID...)" value="{{ request.args.get('q','') }}"></div>
+<div class="col-6 col-md-2"><input class="form-control" name="name" placeholder="Voter name" value="{{ request.args.get('name','') }}"></div>
+<div class="col-6 col-md-2"><input class="form-control" name="unique_key" placeholder="Unique key" value="{{ request.args.get('unique_key','') }}"></div>
+<div class="col-6 col-md-2"><input class="form-control" name="qr_id" placeholder="QR ID" value="{{ request.args.get('qr_id','') }}"></div>
+<div class="col-6 col-md-2"><input class="form-control" name="precinct_no" placeholder="Precinct" value="{{ request.args.get('precinct_no','') }}"></div>
+<div class="col-6 col-md-3"><select class="form-select" name="municipality" id="mu"><option value="">All municipalities</option>{% for m in munis %}<option {{ 'selected' if m==request.args.get('municipality') }}>{{m}}</option>{% endfor %}</select></div>
+<div class="col-6 col-md-3"><select class="form-select" name="barangay" id="br"><option value="">All barangays</option>{% for b in brgys %}<option {{ 'selected' if b==request.args.get('barangay') }}>{{b}}</option>{% endfor %}</select></div>
+<div class="col-6 col-md-2"><select class="form-select" name="per_page">{% for p in PER %}<option value="{{p}}" {{ 'selected' if per==p }}>{{p}} / page</option>{% endfor %}<option value="all" {{ 'selected' if per=='all' }}>All</option></select></div>
+<div class="col-6 col-md-4"><button class="btn btn-primary"><i class="bi bi-search"></i> Search</button> <a class="btn btn-outline-secondary" href="{{ url_for('voters') }}">Clear filters</a></div></div></form>
+{% if rows %}<div class="card"><div class="tbl-wrap"><table class="table table-sm table-hover align-middle mb-0"><thead><tr><th><input type="checkbox" id="all" title="Select this page"></th><th>Voter ID</th><th>Full name</th><th>Precinct</th><th>Barangay</th><th>Municipality</th><th>Unique key</th><th>QR ID</th><th></th></tr></thead><tbody>
+{% for v in rows %}<tr><td><input type="checkbox" class="rc" value="{{v.id}}"></td><td>{{v.voter_id}}</td><td>{{v.full_name}}</td><td>{{v.precinct_no}}</td><td>{{v.barangay}}</td><td>{{v.municipality}}</td><td>{{v.unique_key}}</td><td class="small"><code>{{v.qr_identifier}}</code></td>
+<td class="text-nowrap"><a class="btn btn-sm btn-light" href="{{ url_for('card_png',vid=v.id) }}" title="Download PNG"><i class="bi bi-download"></i></a>
+<a class="btn btn-sm btn-light" target="_blank" href="{{ url_for('card_preview',i=v.id) }}" title="Preview"><i class="bi bi-eye"></i></a>
+<form method="post" action="{{ url_for('regen',i=v.id) }}" class="d-inline" data-confirm="Regenerate this QR? The old printed QR will stop working."><input type="hidden" name="csrf_token" value="{{T}}"><button class="btn btn-sm btn-light" title="Regenerate QR"><i class="bi bi-arrow-repeat"></i></button></form></td></tr>{% endfor %}</tbody></table></div></div>
+{% if pages>1 %}<nav class="mt-3"><ul class="pagination pagination-sm justify-content-center"><li class="page-item {{ 'disabled' if page==1 }}"><a class="page-link" href="?{{qs}}&page={{page-1}}">&laquo;</a></li>
+{% for p in window %}<li class="page-item {{ 'active' if p==page }}"><a class="page-link" href="?{{qs}}&page={{p}}">{{p}}</a></li>{% endfor %}<li class="page-item {{ 'disabled' if page==pages }}"><a class="page-link" href="?{{qs}}&page={{page+1}}">&raquo;</a></li></ul><div class="text-center small text-muted">Page {{page}} of {{pages}}</div></nav>{% endif %}
+{% else %}<div class="card p-5 text-center text-muted"><i class="bi bi-search fs-1"></i><h6 class="mt-2">No voters match your search</h6><a href="{{ url_for('voters') }}">Clear filters</a></div>{% endif %}
+{% include "_jobs.html" %}{% endblock %}{% block scripts %}<script>
+document.getElementById('all')?.addEventListener('change',e=>document.querySelectorAll('.rc').forEach(c=>c.checked=e.target.checked));
+document.getElementById('mu').addEventListener('change',async e=>{const b=document.getElementById('br');b.innerHTML='<option value="">All barangays</option>';
+ const l=await (await fetch('/admin/barangays.json?municipality='+encodeURIComponent(e.target.value))).json();l.forEach(x=>{const o=document.createElement('option');o.textContent=x;b.append(o)})});
+function zipSel(){const fd=new FormData();new FormData(document.getElementById('ff')).forEach((v,k)=>{if(v)fd.append(k,v)});
+ const ids=[...document.querySelectorAll('.rc:checked')].map(c=>c.value);if(ids.length)fd.set('ids',ids.join(','));fd.set('kind','zip');runJob(fd)}
+</script>{% endblock %}

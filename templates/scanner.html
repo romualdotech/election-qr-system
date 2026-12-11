@@ -1,0 +1,54 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="csrf-token" content="{{ csrf_token() }}"><meta name="theme-color" content="#1c1f23"><title>Scanner</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}"></head>
+<body class="scan-body"><header class="scan-top"><div class="brand"><i class="bi bi-qr-code-scan me-1"></i>QR Scanner<span class="who">{{ current_user.full_name }} · {{ current_user.station.name if current_user.station else 'No station' }}</span></div>
+<form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-light">Logout</button></form></header>
+<main class="scan-app"><section class="scan-left"><div class="cam" id="cam"><video id="v" playsinline muted></video><div class="sl"></div><div class="cam-off"><i class="bi bi-camera-video-off"></i><span>Camera is off - press Start</span></div></div>
+<div class="ctl"><button id="start" class="btn btn-primary"><i class="bi bi-play-fill"></i> Start</button><button id="pause" class="btn btn-warning"><i class="bi bi-pause-fill"></i> Pause</button><button id="resume" class="btn btn-secondary"><i class="bi bi-skip-forward-fill"></i> Resume</button><button id="stop" class="btn btn-danger"><i class="bi bi-stop-fill"></i> Stop</button></div>
+<div class="d-flex gap-2"><select id="camsel" class="form-select" aria-label="Camera"></select><button id="snd" class="btn btn-outline-light" aria-pressed="true" title="Sound on/off"><i class="bi bi-volume-up-fill"></i></button></div></section>
+<section class="scan-right"><form id="mf" class="manual" autocomplete="off"><label for="man" class="text-uppercase">Manual check</label>
+<div class="input-group"><input id="man" class="form-control form-control-lg" placeholder="QR ID or Unique Key" enterkeyhint="go" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn btn-primary px-4" id="chk" type="submit">Check</button></div></form>
+<div id="res" class="res idle" role="status" aria-live="assertive"><div class="res-head"><div class="res-ic"></div><div><div class="res-title">READY</div><div class="res-sub">Scan a QR code or enter an identifier</div></div><button id="clr" class="btn btn-sm btn-outline-light res-clear" hidden>Clear</button></div><dl class="res-grid" hidden></dl></div>
+<div class="chips"><span>Recorded <b id="s1">0</b></span><span>Already scanned <b id="s2">0</b></span><span>Invalid <b id="s3">0</b></span></div><ul id="hist" class="hist"></ul></section></main>
+<script src="https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/umd/zxing-browser.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),tok=document.querySelector('meta[name=csrf-token]').content;
+const IC={ok:'<svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24" fill="none" stroke="currentColor" stroke-width="3"/><path class="ck" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="M14 27l8 8 16-17"/></svg>',
+ dup:'<svg viewBox="0 0 52 52"><path d="M26 5L49 46H3z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M26 19v14M26 38v3" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>',
+ bad:'<svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24" fill="none" stroke="currentColor" stroke-width="3"/><path class="ck" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" d="M17 17l18 18M35 17l-18 18"/></svg>',
+ idle:'<svg viewBox="0 0 52 52"><rect x="8" y="8" width="14" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="3"/><rect x="30" y="8" width="14" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="3"/><rect x="8" y="30" width="14" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="3"/><path d="M30 30h6v6h-6zM40 40h4v4h-4z" fill="currentColor"/></svg>'};
+const ST={SUCCESS:{k:'ok',t:'SUCCESSFULLY SCANNED',s:'Voter recorded',f:880,c:'s1',h:'RECORDED'},DUPLICATE:{k:'dup',t:'ALREADY SCANNED',s:'This voter was already recorded for this event',f:330,c:'s2',h:'ALREADY SCANNED'},
+ INVALID:{k:'bad',t:'INVALID QR CODE',s:'VOTER RECORD NOT FOUND',f:200,c:'s3'},NO_EVENT:{k:'bad',t:'NO ACTIVE EVENT',s:'',f:200},ERROR:{k:'bad',t:'COULD NOT CHECK',s:'',f:200}};
+const cnt={s1:0,s2:0,s3:0},busy=new Set(),cool={};let ctrl=null,paused=false,sound=true;
+try{sound=localStorage.getItem('snd')!=='0'}catch(e){}
+function paintSound(){$('snd').innerHTML='<i class="bi bi-volume-'+(sound?'up':'mute')+'-fill"></i>';$('snd').setAttribute('aria-pressed',sound)}paintSound();
+$('snd').onclick=()=>{sound=!sound;try{localStorage.setItem('snd',sound?'1':'0')}catch(e){}paintSound()};
+function beep(f){if(!sound)return;try{const a=new AudioContext(),o=a.createOscillator();o.frequency.value=f;o.connect(a.destination);o.start();setTimeout(()=>{o.stop();a.close()},200)}catch(e){}}
+function idle(){const r=$('res');r.className='res idle';r.querySelector('.res-ic').innerHTML=IC.idle;r.querySelector('.res-title').textContent='READY';r.querySelector('.res-sub').textContent='Scan a QR code or enter an identifier';r.querySelector('.res-grid').hidden=true;$('clr').hidden=true}
+// ONE result component, used by camera scans and manual checks
+function showResult(d,src){const c=ST[d.status]||ST.ERROR,r=$('res');r.className='res '+c.k;void r.offsetWidth;r.classList.add('pop');
+ r.querySelector('.res-ic').innerHTML=IC[c.k];r.querySelector('.res-title').textContent=c.t;r.querySelector('.res-sub').textContent=d.message||c.s;
+ const g=r.querySelector('.res-grid');g.replaceChildren();let rows=[];
+ if(d.status==='SUCCESS')rows=[['Full Name',d.name],['Voter ID',d.voter_id],['Precinct No.',d.precinct_no],['Barangay',d.barangay],['Municipality',d.municipality],['Election Event',d.event],['Scan Date',d.date],['Scan Time',d.time],['Scanner',d.scanner+' ('+d.username+')'],['Station',d.station]];
+ else if(d.status==='DUPLICATE')rows=[['Full Name',d.name],['Voter ID',d.voter_id],['Precinct No.',d.precinct_no],['Barangay',d.barangay],['Municipality',d.municipality],['Original Scan Date',d.date],['Original Scan Time',d.time],['Original Scanner',d.scanner],['Original Station',d.station]];
+ rows.forEach(([k,v])=>{const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v??'';g.append(dt,dd)});g.hidden=!rows.length;$('clr').hidden=false;beep(c.f);
+ if(c.c){cnt[c.c]++;$(c.c).textContent=cnt[c.c]}
+ if(c.h){const li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('span');a.textContent=d.name;b.className='t';b.textContent=d.time+' · '+c.h;li.className=c.k==='ok'?'s-ok':'s-dup';li.append(a,b);$('hist').prepend(li);while($('hist').children.length>8)$('hist').lastChild.remove()}
+ r.scrollIntoView({block:'nearest',behavior:'smooth'})}
+async function check(code,src){code=(code||'').trim();if(!code||busy.has(code))return;busy.add(code);$('chk').disabled=true;
+ const ac=new AbortController(),to=setTimeout(()=>ac.abort(),12000);
+ try{const r=await fetch('/api/scan',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRFToken':tok},body:JSON.stringify({code}),signal:ac.signal});
+  if(!(r.headers.get('content-type')||'').includes('json'))throw new Error('session');const d=await r.json();if(!d.status)throw new Error('http');showResult(d,src)}
+ catch(e){showResult({status:'ERROR',message:e.name==='AbortError'?'No response from the server. If unsure, check this voter again - a recorded voter shows ALREADY SCANNED.':e.message==='session'?'Session expired. Reload the page and log in again.':'Network error - the scan may not have been recorded. Check again.'},src)}
+ finally{clearTimeout(to);busy.delete(code);$('chk').disabled=false;if(src==='manual')$('man').focus({preventScroll:true})}}
+$('mf').addEventListener('submit',e=>{e.preventDefault();const v=$('man').value;$('man').value='';check(v,'manual')});
+$('man').addEventListener('focus',()=>setTimeout(()=>$('mf').scrollIntoView({block:'start',behavior:'smooth'}),250));
+$('clr').onclick=idle;
+async function start(){if(ctrl)ctrl.stop();paused=false;const rd=new ZXingBrowser.BrowserQRCodeReader();
+ ctrl=await rd.decodeFromVideoDevice($('camsel').value||undefined,$('v'),res=>{if(!res||paused)return;const t=res.getText(),n=Date.now();if(cool[t]&&n-cool[t]<4000){cool[t]=n;return}cool[t]=n;check(t,'camera')});$('cam').classList.add('on');
+ if(!$('camsel').options.length){(await ZXingBrowser.BrowserCodeReader.listVideoInputDevices()).forEach((d,i)=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||'Camera '+(i+1);$('camsel').append(o)})}}
+$('start').onclick=()=>start().catch(e=>showResult({status:'ERROR',message:'Camera error: '+e.message+'. Camera needs HTTPS and permission.'},'camera'));$('camsel').onchange=()=>start().catch(()=>{});
+$('pause').onclick=()=>{paused=true;$('cam').classList.remove('on')};$('resume').onclick=()=>{paused=false;$('cam').classList.add('on')};
+$('stop').onclick=()=>{if(ctrl){ctrl.stop();ctrl=null}$('cam').classList.remove('on')};idle();
+</script></body></html>

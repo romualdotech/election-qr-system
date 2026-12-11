@@ -1,0 +1,6 @@
+{% extends "base_admin.html" %}{% block c %}<h5>{{ title }}</h5>
+<form class="row g-1 mb-2">{% for n in filters %}<div class="col-6 col-md-3"><input class="form-control form-control-sm" name="{{n}}" type="{{ 'date' if n.startswith('date') else 'text' }}" placeholder="{{n}}" value="{{ request.args.get(n,'') }}"></div>{% endfor %}
+<div class="col"><button class="btn btn-sm btn-primary">Filter</button> <a class="btn btn-sm btn-outline-success" href="?{{qs}}&fmt=csv">CSV</a> <a class="btn btn-sm btn-outline-success" href="?{{qs}}&fmt=xlsx">Excel</a> <button type="button" class="btn btn-sm btn-outline-secondary" onclick="window.print()">Print</button></div></form>
+<div class="card"><div class="tbl-wrap"><table class="table table-sm mb-0"><tr>{% for h in heads %}<th>{{h}}</th>{% endfor %}</tr>
+{% for r in rows %}<tr>{% for c in r %}<td>{{c}}</td>{% endfor %}</tr>{% endfor %}</table></div></div>
+<p class="small text-muted">{{ total }} matching row(s); showing up to {{ limit }}. CSV/Excel exports include all matches.</p>{% endblock %}

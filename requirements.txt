@@ -1,0 +1,15 @@
+Flask>=3.0
+Flask-Login
+Flask-SQLAlchemy
+Flask-Migrate
+Flask-WTF
+gunicorn
+psycopg2-binary
+qrcode[pil]
+Pillow
+pandas
+openpyxl
+reportlab
+tzdata
+gspread>=6
+google-auth

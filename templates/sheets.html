@@ -1,0 +1,14 @@
+{% extends "base_admin.html" %}{% block c %}{% set T=csrf_token() %}
+<h5>Google Sheets Integration</h5>
+<p>Service-account credentials: <span class="badge {{ 'bg-success' if creds else 'bg-danger' }}">{{ 'configured on server' if creds else 'NOT configured' }}</span>
+ &nbsp; Last successful sync: <b>{{ last or 'never' }}</b></p>
+<form method="post" action="{{ url_for('sheets_cfg') }}" class="row g-1 mb-2"><input type="hidden" name="csrf_token" value="{{T}}">
+<div class="col-md-7"><input class="form-control" name="sheet_id" value="{{sid}}" placeholder="Spreadsheet ID (the long text in the sheet URL)"></div><div class="col"><button class="btn btn-primary">Save ID</button></div></form>
+<form method="post" class="mb-3"><input type="hidden" name="csrf_token" value="{{T}}">
+<button formaction="{{ url_for('sheets_test') }}" class="btn btn-outline-primary">Test Connection</button>
+<button formaction="{{ url_for('sheets_sync') }}" class="btn btn-success">Sync Now</button></form>
+<div class="row g-2 mb-3">{% for k,v in cnt.items() %}<div class="col-4"><div class="card p-2 text-center"><div class="small text-muted">{{k}}</div><div class="fs-4 fw-bold">{{v}}</div></div></div>{% endfor %}</div>
+<p class="small text-muted">Scans are saved to the database first; the queue syncs automatically every 30 seconds and retries FAILED rows. Worksheet: ELECTION SCANNING RECORDS.</p>
+<h6>Synchronization history (latest 30)</h6><table class="table table-sm bg-white"><tr><th>Scan TX</th><th>Status</th><th>Attempts</th><th>Synced at (UTC)</th><th>Error</th></tr>
+{% for q in hist %}<tr><td>TX-{{q.scan_id}}</td><td>{{q.status}}</td><td>{{q.attempts}}</td><td>{{q.synced_at or ''}}</td><td class="small">{{q.last_error or ''}}</td></tr>{% endfor %}</table>
+{% endblock %}

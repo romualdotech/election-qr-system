@@ -1,0 +1,24 @@
+{% extends "base_admin.html" %}{% block c %}{% set T=csrf_token() %}
+<a href="{{ url_for('expenses_page') }}" class="small">&larr; All expenses</a>
+<div class="d-flex align-items-center gap-2 mb-2"><h5 class="mb-0">Expense #{{e.id}}</h5><span class="badge text-bg-{{ {'APPROVED':'success','PENDING':'warning','REJECTED':'danger'}[e.status] }}">{{e.status}}</span></div>
+<div class="row g-2"><div class="col-lg-6"><div class="card p-3"><dl class="row mb-0 small"><dt class="col-4">Event</dt><dd class="col-8">{{e.event.name}}</dd><dt class="col-4">Date</dt><dd class="col-8">{{e.expense_date}}</dd><dt class="col-4">Category</dt><dd class="col-8">{{e.category}}</dd>
+<dt class="col-4">Amount</dt><dd class="col-8 fw-bold">PHP {{ money(e.amount) }}</dd><dt class="col-4">Allocation</dt><dd class="col-8">{{ e.municipality or (e.station.name if e.station else '-') }}</dd><dt class="col-4">Reference no.</dt><dd class="col-8">{{ e.reference_no or '-' }}</dd>
+<dt class="col-4">Description</dt><dd class="col-8">{{e.description}}</dd><dt class="col-4">Recorded by</dt><dd class="col-8">{{e.recorder.full_name}}</dd>
+<dt class="col-4">Receipt</dt><dd class="col-8">{% if e.receipt_name %}<a href="{{ url_for('exp_receipt',i=e.id) }}">{{e.receipt_name}}</a>{% else %}none{% endif %}</dd>
+{% if e.decided_by %}<dt class="col-4">Decision</dt><dd class="col-8">{{e.status}} by {{e.decider.full_name}}{% if e.decision_note %} - {{e.decision_note}}{% endif %}</dd>{% endif %}</dl></div>
+{% if e.status=='PENDING' %}<div class="card p-3 mt-2"><h6>Decision</h6><form method="post" action="{{ url_for('exp_decide',i=e.id) }}" class="row g-2"><input type="hidden" name="csrf_token" value="{{T}}"><div class="col-12"><input class="form-control form-control-sm" name="note" placeholder="Note (required when rejecting)" maxlength="300"></div>
+<div class="col-12 d-flex gap-2"><button name="decision" value="approve" class="btn btn-success btn-sm">Approve</button><button name="decision" value="reject" class="btn btn-danger btn-sm">Reject</button></div></form>
+<form method="post" action="{{ url_for('exp_delete',i=e.id) }}" class="mt-2" data-confirm="Delete this pending expense?"><input type="hidden" name="csrf_token" value="{{T}}"><button class="btn btn-outline-danger btn-sm">Delete pending expense</button></form></div>{% endif %}</div>
+<div class="col-lg-6"><div class="card p-3"><h6>Audit history</h6><table class="table table-sm mb-0"><tr><th>When (UTC)</th><th>User</th><th>Action</th><th>Detail</th></tr>
+{% for h in hist %}<tr><td class="small">{{ h.created_at.strftime('%Y-%m-%d %H:%M') }}</td><td>{{h.username}}</td><td>{{h.action}}</td><td class="small">{{h.description}}</td></tr>{% endfor %}</table></div></div></div>
+{% if e.status!='APPROVED' %}<div class="card p-3 mt-2"><h6>Edit {{ '(a rejected expense returns to pending)' if e.status=='REJECTED' }}</h6>
+<form method="post" action="{{ url_for('exp_save') }}" enctype="multipart/form-data" class="row g-2"><input type="hidden" name="csrf_token" value="{{T}}"><input type="hidden" name="id" value="{{e.id}}">
+<div class="col-md-3"><select class="form-select form-select-sm" name="event_id">{% for ev in events %}<option value="{{ev.id}}" {{ 'selected' if ev.id==e.event_id }}>{{ev.name}}</option>{% endfor %}</select></div>
+<div class="col-md-2"><input class="form-control form-control-sm" type="date" name="expense_date" value="{{e.expense_date}}"></div><div class="col-md-2"><input class="form-control form-control-sm" name="amount" value="{{ e.amount }}"></div>
+<div class="col-md-3"><select class="form-select form-select-sm" name="category">{% for c in CATS %}<option {{ 'selected' if c==e.category }}>{{c}}</option>{% endfor %}</select></div>
+<div class="col-md-2"><input class="form-control form-control-sm" name="reference_no" value="{{e.reference_no or ''}}"></div>
+<div class="col-md-3"><select class="form-select form-select-sm" name="municipality"><option value="">-</option>{% for m in munis %}<option {{ 'selected' if m==e.municipality }}>{{m}}</option>{% endfor %}</select></div>
+<div class="col-md-3"><select class="form-select form-select-sm" name="station_id"><option value="">-</option>{% for s in stations %}<option value="{{s.id}}" {{ 'selected' if s.id==e.station_id }}>{{s.name}}</option>{% endfor %}</select></div>
+<div class="col-md-6"><input class="form-control form-control-sm" type="file" name="receipt" accept=".pdf,.png,.jpg,.jpeg"></div>
+<div class="col-12"><input class="form-control form-control-sm" name="description" value="{{e.description}}"></div><div class="col-12"><button class="btn btn-primary btn-sm">Save changes</button></div></form></div>{% endif %}
+{% endblock %}
