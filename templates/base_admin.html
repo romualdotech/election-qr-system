@@ -1,27 +1,179 @@
-{% macro nav() %}{% for e,i,t in [('admin','speedometer2','Dashboard'),('voters','people','Masterlist'),('consol','calendar-check','Daily Consolidation'),('expenses_page','cash-coin','Operational Expenses'),('qr_gen','qr-code','QR Generator / Printing'),('manage','gear','Events / Stations / Scanners'),('expenses','cash-coin','Operational Expenses'),('history','clock-history','Scanning History'),('duplicates','exclamation-triangle','Duplicate Attempts'),('unscanned','person-x','Not Yet Scanned'),('audit','journal-text','Audit Logs'),('sheets_page','table','Google Sheets')] %}<a href="{{ url_for(e) }}" class="{{ 'on' if request.endpoint==e }}"><i class="bi bi-{{i}} me-2"></i>{{t}}</a>{% endfor %}
-<form method="post" action="{{ url_for('logout') }}" class="px-3 mt-3 mb-3"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-light w-100"><i class="bi bi-box-arrow-right me-1"></i>Logout</button></form>{% endmacro %}
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="csrf-token" content="{{ csrf_token() }}"><meta name="theme-color" content="#1c1f23"><title>Election QR System</title>
+
+{% macro nav() %}
+{% for e,i,t in [
+('admin','speedometer2','Dashboard'),
+('voters','people','Masterlist'),
+('consol','calendar-check','Daily Consolidation'),
+('expenses_page','cash-coin','Operational Expenses'),
+('qr_gen','qr-code','QR Generator / Printing'),
+('manage','gear','Events / Stations / Scanners'),
+('history','clock-history','Scanning History'),
+('duplicates','exclamation-triangle','Duplicate Attempts'),
+('unscanned','person-x','Not Yet Scanned'),
+('audit','journal-text','Audit Logs'),
+('sheets_page','table','Google Sheets')
+] %}
+<a href="{{ url_for(e) }}" class="{{ 'on' if request.endpoint==e }}">
+<i class="bi bi-{{i}} me-2"></i>{{t}}
+</a>
+{% endfor %}
+
+<form method="post" action="{{ url_for('logout') }}" class="px-3 mt-3 mb-3">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<button class="btn btn-sm btn-outline-light w-100">
+<i class="bi bi-box-arrow-right me-1"></i>Logout
+</button>
+</form>
+{% endmacro %}
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="csrf-token" content="{{ csrf_token() }}">
+<meta name="theme-color" content="#1c1f23">
+<title>Election QR System</title>
+
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}"></head>
-<body><div class="shell"><aside class="side d-none d-lg-block"><div class="brand"><i class="bi bi-qr-code-scan"></i>Election QR System</div>{{ nav() }}</aside>
-<div class="content"><div class="topbar"><button class="btn btn-light btn-sm d-none d-lg-inline-flex" id="tg" aria-label="Toggle sidebar"><i class="bi bi-layout-sidebar"></i></button>
-<button class="btn btn-light btn-sm d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#oc" aria-label="Menu"><i class="bi bi-list fs-5"></i></button>
-<span class="fw-semibold">Election QR System</span><span class="ms-auto small text-muted d-none d-sm-inline">{{ current_user.full_name }} · {{ current_user.role }}</span></div>
-<div class="offcanvas offcanvas-start side" id="oc" tabindex="-1"><div class="brand">Election QR System</div>{{ nav() }}</div>
-<main class="page">{% block c %}{% endblock %}</main></div></div>
-<div id="busy"><div class="spinner-border text-success"></div></div>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+
+<body>
+<div class="shell">
+
+<aside class="side d-none d-lg-block">
+<div class="brand">
+<i class="bi bi-qr-code-scan"></i>Election QR System
+</div>
+{{ nav() }}
+</aside>
+
+<div class="content">
+
+<div class="topbar">
+<button class="btn btn-light btn-sm d-none d-lg-inline-flex" id="tg" aria-label="Toggle sidebar">
+<i class="bi bi-layout-sidebar"></i>
+</button>
+
+<button class="btn btn-light btn-sm d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#oc" aria-label="Menu">
+<i class="bi bi-list fs-5"></i>
+</button>
+
+<span class="fw-semibold">Election QR System</span>
+<span class="ms-auto small text-muted d-none d-sm-inline">
+{{ current_user.full_name }} · {{ current_user.role }}
+</span>
+</div>
+
+<div class="offcanvas offcanvas-start side" id="oc" tabindex="-1">
+<div class="brand">Election QR System</div>
+{{ nav() }}
+</div>
+
+<main class="page">
+{% block c %}{% endblock %}
+</main>
+
+</div>
+</div>
+
+<div id="busy">
+<div class="spinner-border text-success"></div>
+</div>
+
 <div class="toast-container position-fixed top-0 end-0 p-3" id="toasts" style="z-index:3000"></div>
-<div class="modal fade" id="cm"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-body" id="cmsg"></div><div class="modal-footer"><button class="btn btn-light" data-bs-dismiss="modal">Cancel</button><button class="btn btn-danger" id="cok">Confirm</button></div></div></div></div>
+
+<div class="modal fade" id="cm">
+<div class="modal-dialog modal-dialog-centered">
+<div class="modal-content">
+<div class="modal-body" id="cmsg"></div>
+<div class="modal-footer">
+<button class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+<button class="btn btn-danger" id="cok">Confirm</button>
+</div>
+</div>
+</div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-<script>const CSRF=document.querySelector('meta[name=csrf-token]').content;
-function busy(){document.getElementById('busy').style.display='flex';document.querySelector('.tbl-wrap')?.classList.add('loading')}
-function toast(m,t){const c={success:'success',danger:'danger',warning:'warning',info:'dark'}[t]||'dark',e=document.createElement('div');e.className='toast align-items-center text-bg-'+c+' border-0';
- const d=document.createElement('div');d.className='d-flex';const b=document.createElement('div');b.className='toast-body';b.textContent=m;const x=document.createElement('button');x.className='btn-close btn-close-white me-2 m-auto';x.dataset.bsDismiss='toast';
- d.append(b,x);e.append(d);document.getElementById('toasts').append(e);new bootstrap.Toast(e,{delay:6000}).show()}
-try{if(localStorage.getItem('sb')==='1')document.body.classList.add('collapsed')}catch(e){}
-document.getElementById('tg').onclick=()=>{const c=document.body.classList.toggle('collapsed');try{localStorage.setItem('sb',c?'1':'0')}catch(e){}};
-document.addEventListener('submit',e=>{const f=e.target;if(f.dataset.confirm&&!f.dataset.ok){e.preventDefault();document.getElementById('cmsg').textContent=f.dataset.confirm;
- const m=bootstrap.Modal.getOrCreateInstance(document.getElementById('cm'));document.getElementById('cok').onclick=()=>{f.dataset.ok=1;m.hide();f.submit()};m.show()}});
-{% for c,m in get_flashed_messages(with_categories=true) %}toast({{ m|tojson }},{{ c|tojson }});{% endfor %}</script>
-{% block scripts %}{% endblock %}</body></html>
+
+<script>
+const CSRF=document.querySelector('meta[name=csrf-token]').content;
+
+function busy(){
+document.getElementById('busy').style.display='flex';
+document.querySelector('.tbl-wrap')?.classList.add('loading');
+}
+
+function toast(m,t){
+const c={
+success:'success',
+danger:'danger',
+warning:'warning',
+info:'dark'
+}[t]||'dark';
+
+const e=document.createElement('div');
+e.className='toast align-items-center text-bg-'+c+' border-0';
+
+const d=document.createElement('div');
+d.className='d-flex';
+
+const b=document.createElement('div');
+b.className='toast-body';
+b.textContent=m;
+
+const x=document.createElement('button');
+x.className='btn-close btn-close-white me-2 m-auto';
+x.dataset.bsDismiss='toast';
+
+d.append(b,x);
+e.append(d);
+document.getElementById('toasts').append(e);
+
+new bootstrap.Toast(e,{delay:6000}).show();
+}
+
+try{
+if(localStorage.getItem('sb')==='1')
+document.body.classList.add('collapsed');
+}catch(e){}
+
+document.getElementById('tg').onclick=()=>{
+const c=document.body.classList.toggle('collapsed');
+try{
+localStorage.setItem('sb',c?'1':'0');
+}catch(e){}
+};
+
+document.addEventListener('submit',e=>{
+const f=e.target;
+
+if(f.dataset.confirm&&!f.dataset.ok){
+e.preventDefault();
+
+document.getElementById('cmsg').textContent=f.dataset.confirm;
+
+const m=bootstrap.Modal.getOrCreateInstance(document.getElementById('cm'));
+
+document.getElementById('cok').onclick=()=>{
+f.dataset.ok=1;
+m.hide();
+f.submit();
+};
+
+m.show();
+}
+});
+
+{% for c,m in get_flashed_messages(with_categories=true) %}
+toast({{ m|tojson }},{{ c|tojson }});
+{% endfor %}
+</script>
+
+{% block scripts %}{% endblock %}
+
+</body>
+</html>
