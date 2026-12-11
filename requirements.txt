@@ -13,3 +13,4 @@ reportlab
 tzdata
 gspread>=6
 google-auth
+psycopg[binary]>=3.2,<4
