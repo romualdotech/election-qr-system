@@ -1,0 +1,26 @@
+{% extends "base_admin.html" %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/monitor.css') }}">{% endblock %}
+{% block c %}
+<div id="mon" class="mon" data-endpoint="{{ url_for('monitor_data') }}">
+<header class="mon-head">
+<h1 class="mon-title">REAL TIME MONITORING SECTION</h1>
+<div class="mon-meta"><span id="live" class="live live--wait" role="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="liveText">CONNECTING</span></span><span id="updated" class="small text-muted"></span></div>
+</header>
+<div class="mon-tools"><span>Event: <b id="evname">...</b></span>
+<label class="d-flex align-items-center gap-1 mb-0">Date <input id="date" type="date" class="form-control form-control-sm" style="width:auto"></label>
+<button id="today" type="button" class="btn btn-outline-secondary btn-sm">Today</button><span class="text-muted">Showing: <b id="dateShown">today</b></span></div>
+<div id="warn" class="mon-warn" role="status" aria-live="polite" hidden></div>
+<section id="summary" class="mon-summary" aria-label="Overall totals">
+{% for k,l in [('reg','Registered'),('sc','Scanned'),('un','Not yet'),('day','On date'),('dup','Dup.'),('pct','Scan %')] %}<div class="mon-sum"><div class="l">{{l}}</div><div class="v skel" data-s="{{k}}">0000</div></div>{% endfor %}
+</section>
+<div id="msg" class="mon-msg" hidden></div>
+<section id="cards" class="mon-grid" aria-label="Municipalities" aria-busy="true">{% for i in range(6) %}<div class="skel skel-card" aria-hidden="true"></div>{% endfor %}</section>
+<section id="detail" class="mon-detail" aria-labelledby="dTitle" hidden>
+<div class="mon-detail-head"><button id="back" type="button" class="btn btn-outline-secondary btn-sm"><i class="bi bi-x-lg"></i> Close</button><h2 id="dTitle" tabindex="-1"></h2></div>
+<div id="dState" class="mon-msg" hidden></div>
+<div class="tbl-wrap mon-table"><table class="table table-sm"><thead><tr><th scope="col">Municipality / Barangay</th><th scope="col" class="num">Registered</th><th scope="col" class="num">Scanned</th><th scope="col" class="num">On date</th><th scope="col" class="num">Not yet</th><th scope="col" class="num">Dup.</th><th scope="col" class="num">Scan %</th><th scope="col" class="num">Unscan %</th></tr></thead>
+<tbody id="dBody"></tbody><tfoot id="dFoot" hidden></tfoot></table></div>
+</section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/monitor.js') }}"></script>{% endblock %}

@@ -349,4 +349,6 @@ def create_app():
     admin4.register(app, role_required, log)
     import admin5
     admin5.register(app, role_required, log)
+    import admin6
+    admin6.register(app, role_required, log)
     return app
