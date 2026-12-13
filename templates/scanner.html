@@ -11,6 +11,7 @@
 <div class="input-group"><input id="man" class="form-control form-control-lg" placeholder="QR ID or Unique Key" enterkeyhint="go" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn btn-primary px-4" id="chk" type="submit">Check</button></div></form>
 <div id="res" class="res idle" role="status" aria-live="assertive"><div class="res-head"><div class="res-ic"></div><div><div class="res-title">READY</div><div class="res-sub">Scan a QR code or enter an identifier</div></div><button id="clr" class="btn btn-sm btn-outline-light res-clear" hidden>Clear</button></div><dl class="res-grid" hidden></dl></div>
 <div class="chips"><span>Recorded <b id="s1">0</b></span><span>Already scanned <b id="s2">0</b></span><span>Invalid <b id="s3">0</b></span></div><ul id="hist" class="hist"></ul></section></main>
+<footer class="text-center small py-3" style="color:#9aa0a8">© Developed By: Noel Echon Romualdo</footer>
 <script src="https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/umd/zxing-browser.min.js"></script>
 <script>
 const $=id=>document.getElementById(id),tok=document.querySelector('meta[name=csrf-token]').content;
