@@ -17,9 +17,6 @@ table{border-collapse:collapse;width:100%;margin-bottom:6px}th{background:#1c1f2
 <table><thead><tr><th>Username</th><th>Name</th><th>Scans (date)</th><th>Duplicate attempts (date)</th></tr></thead>{% for s in d.scanners %}<tr><td>{{s[0]}}</td><td>{{s[1]}}</td><td class="r">{{s[2]}}</td><td class="r">{{s[3]}}</td></tr>{% else %}<tr><td colspan="4">No activity.</td></tr>{% endfor %}</table>
 <p>Remaining unscanned records: <b>{{ d.over.un }}</b> of {{ d.over.reg }} eligible voters. Barangays with the most unscanned voters:</p>
 <table><thead><tr><th>Municipality</th><th>Barangay</th><th>Not yet scanned</th><th>Unscanned %</th></tr></thead>{% for r in d.top_un %}<tr><td>{{r.m}}</td><td>{{r.b}}</td><td class="r">{{r.un}}</td><td class="r">{{r.upct}}</td></tr>{% else %}<tr><td colspan="4">None.</td></tr>{% endfor %}</table>
-{% if inc %}<h2>Operational expense summary <small>(approved expenses only; separate from voter attendance)</small></h2>
-<table><tr><td>Approved, cumulative to reporting date</td><td class="r">PHP {{ money(d.exp.total) }}</td></tr><tr><td>Approved, on reporting date</td><td class="r">PHP {{ money(d.exp.day) }}</td></tr><tr><td>Approved entries</td><td class="r">{{ d.exp.count }}</td></tr></table>
-<table><thead><tr><th>Category</th><th>PHP</th></tr></thead>{% for k,v in d.exp.by_cat %}<tr><td>{{k}}</td><td class="r">{{ money(v) }}</td></tr>{% else %}<tr><td colspan="2">None.</td></tr>{% endfor %}</table>
-<table><thead><tr><th>Municipality / station</th><th>PHP</th></tr></thead>{% for k,v in d.exp.by_alloc %}<tr><td>{{k}}</td><td class="r">{{ money(v) }}</td></tr>{% else %}<tr><td colspan="2">None.</td></tr>{% endfor %}</table>{% endif %}
+
 <div class="sig"><div>Prepared By<small>Name / Signature / Date</small></div><div>Checked By<small>Name / Signature / Date</small></div><div>Approved By<small>Name / Signature / Date</small></div></div>
 <p style="color:#777;margin-top:14px">Reference {{ref}} · {{ meta[5][1] }} · Generated {{ meta[4][1] }}</p></body></html>

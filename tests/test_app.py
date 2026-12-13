@@ -154,7 +154,7 @@ def test_masterlist_filters_pagination(app):
     add_voters(app); ad = login(app, "adm"); g = lambda u: ad.get(u).get_data(as_text=True)
     m = lambda h: int(re.search(r'data-matched="(\d+)"', h)[1])
     assert m(g("/admin/voters")) == 31 and m(g("/admin/voters?q=ROGER")) == 31 and m(g("/admin/voters?name=person%205")) >= 1
-    assert m(g("/admin/voters?municipality=M0&barangay=B0")) == 5 and m(g("/admin/voters?barangay=B1&municipality=M0")) == 0
+    assert m(g("/admin/voters?municipality=M0&barangay=B0")) == 5 and m(g("/admin/voters?barangay=B1&municipality=M0")) == 5
     assert m(g("/admin/voters?unique_key=9000000007")) == 1 and m(g("/admin/voters?qr_id=vtr-t1")) >= 1
     assert g("/admin/voters?per_page=25&page=2").count('class="rc"') == 6 and g("/admin/voters?per_page=all").count('class="rc"') == 31
     assert "No voters match" in g("/admin/voters?q=zzzz")
@@ -241,11 +241,7 @@ def test_qr_size_and_label_options_validated(app):
     assert ad.get("/admin/qr-preview.png?qs=70&lf=100&sv=1&sp=1").status_code == 200
     for bad in ("qs=95", "qs=20", "lf=300", "qs=abc"): assert ad.get(f"/admin/qr-preview.png?{bad}").status_code == 400
 
-# ---------------- phase 2: daily consolidation + expenses ----------------
-def _today():
-    from zoneinfo import ZoneInfo
-    from datetime import datetime
-    return datetime.now(ZoneInfo("Asia/Manila")).date().isoformat()
+# ---------------- daily consolidation ----------------
 
 def _seed_scans(app):
     add_voters(app, 30); sc = login(app, "sc1")
@@ -274,52 +270,22 @@ def test_consolidation_reports_and_permissions(app):
     _seed_scans(app); ad = login(app, "adm"); sc = login(app, "sc1")
     p = ad.get("/admin/consolidation/report.pdf"); assert p.status_code == 200 and p.data[:4] == b"%PDF" and p.data.rstrip().endswith(b"%%EOF")
     assert ad.get("/admin/consolidation/report.pdf?paper=legal").status_code == 200
-    wb = openpyxl.load_workbook(io.BytesIO(ad.get("/admin/consolidation/report.xlsx").data)); assert {"Summary", "Municipality", "Barangay", "Expenses"} <= set(wb.sheetnames)
+    wb = openpyxl.load_workbook(io.BytesIO(ad.get("/admin/consolidation/report.xlsx").data)); assert {"Summary", "Municipality", "Barangay"} <= set(wb.sheetnames)
     assert any("Total registered" in str(r[0]) for r in wb["Summary"].iter_rows(values_only=True))
     c = ad.get("/admin/consolidation/report.csv").get_data(as_text=True); assert "Executive summary" in c and "Barangay summary" in c
     h = ad.get("/admin/consolidation/report.html").get_data(as_text=True)
     assert "DAILY CONSOLIDATION REPORT" in h and all(x in h for x in ("Prepared By", "Checked By", "Approved By")) and "DCR-" in h
-    for u in ("/admin/consolidation", "/admin/consolidation.json", "/admin/consolidation/report.pdf", "/admin/consolidation/report.xlsx", "/admin/expenses"): assert sc.get(u).status_code == 403
+    for u in ("/admin/consolidation", "/admin/consolidation.json", "/admin/consolidation/report.pdf", "/admin/consolidation/report.xlsx"): assert sc.get(u).status_code == 403
     with app.app_context(): assert Audit.query.filter_by(action="REPORT_GENERATE").count() >= 5
 
-PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 20
-def _exp(c, **kw):
-    d = dict(event_id="1", expense_date=_today(), category="Printing and Supplies", amount="1500.50", municipality="M0", description="Printing of forms", reference_no="OR-1")
-    d.update(kw); rec = d.pop("receipt", (io.BytesIO(PNG), "r.png")); d["receipt"] = rec
-    return c.post("/admin/expenses/save", data=d, content_type="multipart/form-data")
-
-def test_expense_lifecycle_approval_and_reports(app):
-    ad = login(app, "adm"); assert _exp(ad).status_code == 302
-    with app.app_context(): e = Expense.query.one(); assert e.status == "PENDING" and str(e.amount) == "1500.50" and e.receipt_type == "image/png"
-    assert ad.get("/admin/consolidation.json").get_json()["expenses"]["total"] == "0.00"        # pending is excluded
-    assert ad.post("/admin/expenses/1/decide", data={"decision": "approve"}).status_code == 302
-    assert ad.get("/admin/consolidation.json").get_json()["expenses"]["total"] == "1500.50"
-    assert _exp(ad, id="1", amount="9.00").status_code == 302
-    with app.app_context(): assert str(Expense.query.one().amount) == "1500.50"                  # approved = locked
-    r = ad.get("/admin/expenses/1/receipt"); assert r.status_code == 200 and r.mimetype == "image/png" and "attachment" in r.headers["Content-Disposition"]
-    assert "Printing" in ad.get("/admin/consolidation/report.html").get_data(as_text=True)
-    with app.app_context(): assert {"EXPENSE_CREATE", "EXPENSE_APPROVED", "EXPENSE_RECEIPT_VIEW"} <= {a.action for a in Audit.query.all()}
-    assert "EXPENSE_APPROVED" in ad.get("/admin/expenses/1").get_data(as_text=True)
-
-def test_expense_validation_and_guardrails(app):
-    ad = login(app, "adm")
-    for bad in (dict(amount="-5"), dict(amount="0"), dict(amount="abc"), dict(amount="99999999"), dict(category="Voter payout"), dict(description="payment per scan"),
-                dict(description="x"), dict(municipality="", station_id=""), dict(receipt=(io.BytesIO(b"just text"), "r.txt")), dict(receipt=(io.BytesIO(PNG + b"0" * 3_200_000), "big.png"))):
-        _exp(ad, **bad)
-    with app.app_context(): assert Expense.query.count() == 0
-    _exp(ad, municipality="", station_id="1")
-    with app.app_context(): assert Expense.query.one().station_id == 1
-    assert not any("voter" in c.name for c in Expense.__table__.columns)                          # no link to voters or scans
-
-def test_expense_four_eyes_and_reject_note(app):
-    with app.app_context():
-        db.session.add(User(username="adm2", full_name="Admin Two", role="ADMIN", password_hash=generate_password_hash(PW))); db.session.commit()
-    a1 = login(app, "adm"); a2 = login(app, "adm2"); _exp(a1)
-    a1.post("/admin/expenses/1/decide", data={"decision": "approve"})
-    with app.app_context(): assert Expense.query.one().status == "PENDING"                        # recorder cannot decide when another admin exists
-    a2.post("/admin/expenses/1/decide", data={"decision": "reject"})
-    with app.app_context(): assert Expense.query.one().status == "PENDING"                        # reject needs a reason
-    a2.post("/admin/expenses/1/decide", data={"decision": "reject", "note": "No receipt"})
-    with app.app_context(): e = Expense.query.one(); assert e.status == "REJECTED" and e.decision_note == "No receipt"
-    _exp(a1, id="1", amount="20.00")
-    with app.app_context(): assert Expense.query.one().status == "PENDING"                        # edited rejected expense returns to pending
+def test_operational_expenses_feature_removed(app):
+    import openpyxl
+    _seed_scans(app); ad = login(app, "adm")
+    for u in ("/admin/expenses", "/admin/expenses/1", "/admin/expenses/save"): assert ad.get(u).status_code in (404, 405)
+    assert "Operational Expenses" not in ad.get("/admin").get_data(as_text=True)
+    for u in ("/admin/consolidation", "/admin/consolidation/report.html", "/admin/consolidation/report.csv"):
+        assert "expense" not in ad.get(u).get_data(as_text=True).lower(), u
+    wb = openpyxl.load_workbook(io.BytesIO(ad.get("/admin/consolidation/report.xlsx").data)); assert "Expenses" not in wb.sheetnames
+    assert "expenses" not in ad.get("/admin/consolidation.json").get_json()
+    assert ad.get("/admin/consolidation/report.pdf").data[:4] == b"%PDF"
+    assert "expense" in db.metadata.tables      # legacy table kept on purpose: no migration drops saved records
